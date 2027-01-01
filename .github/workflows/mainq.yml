@@ -1,0 +1,80 @@
+
+name: WinMobi - Wine 10 Android
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            git curl wget unzip zip \
+            build-essential cmake ninja-build \
+            pkg-config python3 perl ruby \
+            flex bison gettext rsync \
+            autoconf automake libtool \
+            gcc g++ make
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: |
+            platform-tools
+            platforms;android-36
+            build-tools;36.0.0
+            ndk;29.0.14206865
+
+      - name: Configure Android environment
+        run: |
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/29.0.14206865" >> "$GITHUB_ENV"
+
+      - name: Install Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.0'
+
+      - name: Download Wine 10.0
+        run: |
+          git clone --depth 1 --branch wine-10.0 \
+            https://gitlab.winehq.org/wine/wine.git wine
+
+      - name: Download official Wine Android packaging tools
+        run: |
+          git clone --depth 1 \
+            https://gitlab.winehq.org/wine/tools.git wine-tools
+          test -f wine-tools/packaging/android/build
+          chmod +x wine-tools/packaging/android/build
+
+      - name: Build Wine Android package
+        run: |
+          cd wine-tools/packaging/android
+          ./build "$GITHUB_WORKSPACE/wine"
+
+      - name: Find APK
+        run: |
+          find . "$GITHUB_WORKSPACE" \
+            -type f -name "*.apk" -print
+
+      - name: Upload Wine APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: WinMobi-Wine10-APK
+          path: |
+            **/*.apk
+          if-no-files-found: error
