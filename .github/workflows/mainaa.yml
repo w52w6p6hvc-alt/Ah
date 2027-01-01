@@ -1,0 +1,82 @@
+
+name: WinMobi Full Wine 10
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Install dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y \
+            git wget curl unzip zip \
+            build-essential cmake ninja-build \
+            flex bison gettext autoconf automake \
+            libtool pkg-config python3 perl ruby \
+            gradle rsync \
+            gcc-mingw-w64 g++-mingw-w64 \
+            libx11-dev libxext-dev \
+            libfreetype6-dev libfontconfig1-dev \
+            libxml2-dev libxslt1-dev \
+            librsvg2-bin
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK
+        run: |
+          sdkmanager --licenses || true
+          sdkmanager "ndk;29.0.14206865"
+          sdkmanager "platforms;android-36"
+          sdkmanager "build-tools;36.0.0"
+
+      - name: Download Wine 10
+        run: |
+          wget https://dl.winehq.org/wine/source/10.0/wine-10.0.tar.xz
+          tar -xf wine-10.0.tar.xz
+
+      - name: Download Wine Android packaging
+        run: |
+          git clone https://gitlab.winehq.org/wine/tools.git wine-tools
+
+      - name: Inspect packaging scripts
+        run: |
+          find wine-tools/packaging/android -maxdepth 2 -type f
+
+      - name: Prepare Wine Android package
+        run: |
+          cd wine-tools/packaging/android
+          ls -la
+          echo "Wine Android packaging scripts found"
+
+      - name: Build Wine Android
+        run: |
+          cd wine-tools/packaging/android
+          chmod +x build 2>/dev/null || true
+          ./build --help || true
+
+      - name: Locate APK
+        run: |
+          find . -type f -name "*.apk" -print
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: WinMobi-Wine10-Android
+          path: "**/*.apk"
+          if-no-files-found: error
+          retention-days: 30
