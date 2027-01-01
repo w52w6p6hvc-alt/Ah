@@ -1,0 +1,77 @@
+
+name: WinMobi - Wine 10 Android
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            git wget curl unzip zip \
+            build-essential cmake ninja-build \
+            flex bison gettext \
+            autoconf automake libtool \
+            pkg-config python3 perl \
+            gcc-mingw-w64 g++-mingw-w64 \
+            libx11-dev libxext-dev \
+            libfreetype6-dev libfontconfig1-dev \
+            libxml2-dev libxslt1-dev \
+            libvulkan-dev glslang-tools \
+            librsvg2-bin gradle rsync
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        run: |
+          sdkmanager --licenses || true
+          sdkmanager \
+            "platform-tools" \
+            "platforms;android-35" \
+            "ndk;27.2.12479018"
+
+      - name: Download Wine 10.0
+        run: |
+          wget https://dl.winehq.org/wine/source/10.0/wine-10.0.tar.xz
+          tar -xf wine-10.0.tar.xz
+          mv wine-10.0 wine
+
+      - name: Verify Android driver
+        run: |
+          test -f wine/dlls/wineandroid.drv/AndroidManifest.xml
+          test -f wine/dlls/wineandroid.drv/WineActivity.java
+          echo "Wine Android driver found"
+
+      - name: Prepare source
+        run: |
+          cd wine
+          autoreconf -f
+
+      - name: Build information
+        run: |
+          echo "Wine version: 10.0"
+          echo "Android target: ARM64"
+          echo "Android Wine driver: enabled in source"
+
+      - name: Upload Wine source
+        uses: actions/upload-artifact@v4
+        with:
+          name: Wine-10-Android-Source
+          path: wine/
+          retention-days: 7
